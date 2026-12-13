@@ -973,6 +973,267 @@ function draw(){
   }
 }
 
+// ======================================================
+// DOLLAR TD v3.0 — WAVE REWARDS, AUDIO & VISUAL POLISH
+// Вставить перед init();
+// ======================================================
+
+let lastRewardedWaveV3 = 0;
+let earnedWaveRewardsV3 = 0;
+let audioContextV3 = null;
+let musicTimerV3 = null;
+let musicNoteV3 = 0;
+
+function getAudioV3(){
+  if(!settings.sound) return null;
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    if(!audioContextV3) audioContextV3 = new AC();
+    if(audioContextV3.state === 'suspended') audioContextV3.resume();
+    return audioContextV3;
+  }catch(e){ return null; }
+}
+
+function toneV3(freq, duration, type='sine', volume=0.045, endFreq=null){
+  const ac = getAudioV3();
+  if(!ac) return;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  const now = ac.currentTime;
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq,now);
+  if(endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),now+duration);
+  gain.gain.setValueAtTime(volume,now);
+  gain.gain.exponentialRampToValueAtTime(0.001,now+duration);
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.start(now);
+  osc.stop(now+duration);
+}
+
+function playSfxV3(type){
+  if(!settings.sound) return;
+  if(type==='click') toneV3(520,.055,'sine',.025,380);
+  if(type==='summon'){
+    toneV3(420,.12,'triangle',.045,700);
+    setTimeout(()=>toneV3(700,.2,'triangle',.05,1050),100);
+  }
+  if(type==='upgrade'){
+    toneV3(440,.12,'sine',.04,660);
+    setTimeout(()=>toneV3(660,.18,'sine',.04,880),90);
+  }
+  if(type==='reward'){
+    toneV3(520,.13,'triangle',.05,780);
+    setTimeout(()=>toneV3(780,.2,'triangle',.05,1040),110);
+  }
+  if(type==='victory'){
+    [523,659,784,1046].forEach((n,i)=>setTimeout(()=>toneV3(n,.35,'triangle',.055),i*140));
+  }
+  if(type==='defeat'){
+    [440,370,294,220].forEach((n,i)=>setTimeout(()=>toneV3(n,.28,'sawtooth',.035),i*180));
+  }
+}
+
+function startMusicV3(){
+  stopMusicV3();
+  if(!settings.sound) return;
+  const melody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23];
+  musicNoteV3=0;
+  musicTimerV3=setInterval(()=>{
+    if(!gameRunning || !settings.sound) return;
+    const n=melody[musicNoteV3%melody.length];
+    toneV3(n,.42,'sine',.012);
+    if(musicNoteV3%4===0) toneV3(n/2,.55,'triangle',.009);
+    musicNoteV3++;
+  },520);
+}
+
+function stopMusicV3(){
+  if(musicTimerV3){
+    clearInterval(musicTimerV3);
+    musicTimerV3=null;
+  }
+}
+
+function showWaveRewardV3(amount,n){
+  let el=document.getElementById('wave-reward-v3');
+  if(!el){
+    el=document.createElement('div');
+    el.id='wave-reward-v3';
+    document.getElementById('game-container').appendChild(el);
+  }
+  el.innerHTML=`<div style="font-size:12px;color:#8b949e">ВОЛНА ${n} ПРОЙДЕНА</div>
+    <div style="font-size:23px;font-weight:900;color:#3fb950">+${amount} 💵</div>
+    <div style="font-size:11px;color:#c9d1d9">Награда получена!</div>`;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(el._hideTimer);
+  el._hideTimer=setTimeout(()=>el.classList.remove('show'),1900);
+}
+
+function injectV3Styles(){
+  if(document.getElementById('v3-styles')) return;
+  const style=document.createElement('style');
+  style.id='v3-styles';
+  style.textContent=`
+    #wave-reward-v3{
+      position:absolute;z-index:18;top:24%;left:50%;
+      transform:translate(-50%,-12px) scale(.8);
+      opacity:0;pointer-events:none;text-align:center;
+      padding:12px 25px;border-radius:16px;
+      background:linear-gradient(145deg,rgba(18,37,29,.97),rgba(13,17,23,.97));
+      border:1px solid #3fb950;
+      box-shadow:0 0 28px rgba(63,185,80,.22);
+      transition:opacity .25s,transform .25s;
+      min-width:170px;
+    }
+    #wave-reward-v3.show{
+      opacity:1;transform:translate(-50%,0) scale(1);
+    }
+    .logo{
+      filter:drop-shadow(0 0 13px rgba(88,166,255,.15));
+    }
+    .btn{
+      box-shadow:0 4px 12px rgba(0,0,0,.18);
+    }
+    .btn-primary:hover,.btn-accent:hover{
+      filter:brightness(1.13);
+    }
+    .tower-btn{
+      transition:transform .12s,border-color .12s,background .12s;
+    }
+    .tower-btn:active{
+      transform:scale(.94);
+    }
+    .char-card{
+      transition:transform .15s,box-shadow .15s;
+    }
+    .char-card:active{
+      box-shadow:0 0 18px rgba(88,166,255,.22);
+    }
+    #wave-banner{
+      box-shadow:0 0 24px rgba(88,166,255,.2);
+    }
+    #hud .hud-item{
+      backdrop-filter:blur(8px);
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+// Сохраняем оригинальные функции и расширяем их,
+// не удаляя старые игровые механики.
+
+const startGameV3Original=startGame;
+startGame=function(diff){
+  lastRewardedWaveV3=0;
+  earnedWaveRewardsV3=0;
+  startGameV3Original(diff);
+  startMusicV3();
+};
+
+const updateV3Original=update;
+update=function(dt){
+  updateV3Original(dt);
+
+  if(
+    wave>0 &&
+    wave>lastRewardedWaveV3 &&
+    !spawning &&
+    enemies.length===0
+  ){
+    lastRewardedWaveV3=wave;
+
+    const difficulty=DIFFICULTY[currentDiff];
+    const reward=Math.floor((18+wave*7)*difficulty.rewardMult);
+
+    battleMoney+=reward;
+    earnedWaveRewardsV3+=reward;
+
+    updateHUD();
+    showWaveRewardV3(reward,wave);
+    playSfxV3('reward');
+
+    if(settings.vibrate && navigator.vibrate){
+      navigator.vibrate([20,35,20]);
+    }
+  }
+};
+
+const endGameV3Original=endGame;
+endGame=function(win){
+  stopMusicV3();
+  endGameV3Original(win);
+
+  // Награды за пройденные волны сохраняются даже при поражении.
+  if(earnedWaveRewardsV3>0){
+    money+=earnedWaveRewardsV3;
+    save();
+    updateMenuMoney();
+
+    const rewardEl=document.getElementById('reward-text');
+    rewardEl.textContent +=
+      (rewardEl.textContent ? ' · ' : '')+
+      `Награды за волны: +${earnedWaveRewardsV3}`;
+
+    earnedWaveRewardsV3=0;
+  }
+
+  playSfxV3(win?'victory':'defeat');
+};
+
+const doSummonV3Original=doSummon;
+doSummon=function(count){
+  doSummonV3Original(count);
+  playSfxV3('summon');
+};
+
+const upgradeTowerV3Original=upgradeTower;
+upgradeTower=function(){
+  const oldLevel=selectedPlaced ? selectedPlaced.level : 0;
+  upgradeTowerV3Original();
+  if(selectedPlaced && selectedPlaced.level>oldLevel){
+    playSfxV3('upgrade');
+  }
+};
+
+const toggleSettingV3Original=toggleSetting;
+toggleSetting=function(key){
+  toggleSettingV3Original(key);
+  if(key==='sound'){
+    if(settings.sound){
+      playSfxV3('upgrade');
+      if(gameRunning) startMusicV3();
+    }else{
+      stopMusicV3();
+    }
+  }
+};
+
+const backToMenuV3Original=backToMenu;
+backToMenu=function(){
+  stopMusicV3();
+  backToMenuV3Original();
+};
+
+const confirmExitV3Original=confirmExit;
+confirmExit=function(){
+  const wasRunning=gameRunning;
+  confirmExitV3Original();
+  if(wasRunning && !gameRunning) stopMusicV3();
+};
+
+// Звуки интерфейса — только при нажатии на кнопки.
+document.addEventListener('click',function(e){
+  if(e.target.closest('button')) playSfxV3('click');
+},{passive:true});
+
+injectV3Styles();
+
+// Конец обновления DOLLAR TD v3.0
+
 init();
 </script>
 </body>
