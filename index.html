@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dollar TD — Долларстан</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+    body{background:#070b10;color:#e6edf3;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;height:100vh;width:100vw;display:flex;justify-content:center;align-items:center}
+    #game-container{position:relative;width:100%;max-width:420px;height:100%;max-height:860px;background:#0d1117;overflow:hidden;box-shadow:0 0 60px rgba(0,0,0,.8)}
+    canvas{display:block;width:100%;height:100%;touch-action:none}
+    .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:14px;overflow-y:auto;z-index:5}
+    .screen.active{display:flex}
+    #main-menu{background:radial-gradient(ellipse at 50% 0%,#152035 0%,#0d1117 55%,#0a0e14 100%);justify-content:center;gap:11px}
+    .logo{font-size:32px;font-weight:900;text-align:center;line-height:1.1;background:linear-gradient(100deg,#3fb950,#58a6ff,#a371f7,#e3b341);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:2px}
+    .logo span{display:block;font-size:14px;font-weight:500;-webkit-text-fill-color:#8b949e;margin-top:3px}
+    .menu-money{background:rgba(63,185,80,.12);border:1px solid #238636;color:#3fb950;padding:7px 16px;border-radius:18px;font-size:15px;font-weight:700;margin-bottom:6px}
+    .btn{width:100%;max-width:270px;padding:13px 16px;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;transition:transform .1s}
+    .btn:active{transform:scale(.96)}
+    .btn-primary{background:linear-gradient(90deg,#238636,#2ea043);color:#fff}
+    .btn-secondary{background:#21262d;color:#e6edf3;border:1px solid #30363d}
+    .btn-accent{background:linear-gradient(90deg,#6e40c9,#a371f7);color:#fff}
+    .btn-danger{background:#da3633;color:#fff}
+    .btn:disabled{opacity:.4;pointer-events:none}
+    .menu-row{display:flex;gap:8px;width:100%;max-width:270px}
+    .menu-row .btn{flex:1;padding:11px 8px;font-size:13px}
+    #summon-screen{background:#0d1117}
+    .screen-title{font-size:20px;font-weight:700;margin:34px 0 8px;text-align:center}
+    .summon-money{font-size:14px;color:#3fb950;font-weight:600;margin-bottom:10px}
+    .chars-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%;margin-bottom:12px}
+    .char-card{background:#161b22;border:2px solid #30363d;border-radius:12px;padding:7px;text-align:center;cursor:pointer}
+    .char-card:active{transform:scale(.97)}
+    .char-card.common{border-color:#8b949e}
+    .char-card.uncommon{border-color:#a371f7}
+    .char-card.rare{border-color:#58a6ff}
+    .char-card.epic{border-color:#f778ba}
+    .char-card.legendary{border-color:#e3b341;box-shadow:0 0 14px rgba(227,179,65,.35)}
+    .char-card img{width:72px;height:72px;object-fit:contain;border-radius:8px;background:#0d1117}
+    .char-name{font-size:11px;font-weight:600;margin-top:3px}
+    .char-rarity{font-size:10px;opacity:.75}
+    .char-stats{font-size:10px;color:#8b949e;margin-top:2px}
+    .char-count{font-size:10px;color:#58a6ff;margin-top:1px}
+    .summon-btns{display:flex;gap:8px;width:100%;max-width:320px}
+    .summon-btns .btn{flex:1;padding:11px 6px;font-size:13px}
+    #summon-result{margin-top:12px;font-size:13px;text-align:center;min-height:38px;line-height:1.35}
+    .summon-anim{animation:pop .4s ease}
+    @keyframes pop{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+    .rates-info{font-size:11px;color:#8b949e;text-align:center;margin-top:8px;line-height:1.4}
+    #detail-modal{position:absolute;inset:0;background:rgba(0,0,0,.78);z-index:30;display:none;align-items:center;justify-content:center;padding:16px}
+    #detail-modal.active{display:flex}
+    .detail-box{background:#161b22;border:2px solid #30363d;border-radius:16px;padding:16px;width:100%;max-width:340px;max-height:90%;overflow-y:auto}
+    .detail-box.legendary{border-color:#e3b341}
+    .detail-header{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+    .detail-header img{width:80px;height:80px;object-fit:contain;border-radius:10px;background:#0d1117}
+    .detail-info h3{font-size:16px;margin-bottom:2px}
+    .detail-info .rarity{font-size:12px;opacity:.8}
+    .detail-stats{background:#0d1117;border-radius:10px;padding:10px;margin:10px 0;font-size:13px;line-height:1.55}
+    .detail-stats b{color:#58a6ff}
+    .detail-global{font-size:12px;color:#8b949e;margin:6px 0 10px}
+    #inv-screen{background:#0d1117}
+    .inv-list{width:100%;display:flex;flex-direction:column;gap:8px}
+    .inv-item{display:flex;align-items:center;gap:10px;background:#161b22;border:1px solid #30363d;border-radius:12px;padding:8px 10px}
+    .inv-item img{width:48px;height:48px;object-fit:contain;border-radius:6px;background:#0d1117}
+    .inv-item .info{flex:1}
+    .inv-item .name{font-size:13px;font-weight:600}
+    .inv-item .meta{font-size:11px;color:#8b949e}
+    .inv-item .sell-btn{background:#da3633;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600}
+    #settings-screen{background:#0d1117;justify-content:center;gap:12px}
+    .setting-row{width:100%;max-width:300px;display:flex;justify-content:space-between;align-items:center;background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px 14px;font-size:14px}
+    .toggle{width:46px;height:26px;background:#30363d;border-radius:13px;position:relative;cursor:pointer;transition:background .2s}
+    .toggle.on{background:#238636}
+    .toggle::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s}
+    .toggle.on::after{transform:translateX(20px)}
+    #diff-screen{background:#0d1117;justify-content:center;gap:9px}
+    .diff-btn{width:100%;max-width:300px;padding:13px 14px;border-radius:12px;border:2px solid #30363d;background:#161b22;color:#e6edf3;font-size:14px;font-weight:600;text-align:left;display:flex;justify-content:space-between;align-items:center}
+    .diff-btn small{font-weight:400;opacity:.7;font-size:11px}
+    .diff-easy{border-color:#3fb950}
+    .diff-normal{border-color:#58a6ff}
+    .diff-hard{border-color:#d29922}
+    .diff-insane{border-color:#f85149}
+    #hud{position:absolute;top:0;left:0;right:0;padding:7px 8px;display:none;justify-content:space-between;align-items:center;background:linear-gradient(180deg,rgba(13,17,23,.96),transparent);z-index:10;pointer-events:none}
+    #hud.active{display:flex}
+    .hud-item{background:rgba(22,27,34,.92);padding:4px 9px;border-radius:14px;font-size:12px;font-weight:600;border:1px solid #30363d}
+    .hud-money{color:#3fb950}
+    .hud-lives{color:#f85149}
+    .hud-wave{color:#58a6ff}
+    .hud-limit{color:#e3b341}
+    #pause-btn{position:absolute;top:7px;right:8px;z-index:12;display:none;background:rgba(22,27,34,.92);border:1px solid #30363d;color:#e6edf3;padding:4px 9px;border-radius:8px;font-size:12px}
+    #pause-btn.active{display:block}
+    #tower-panel{position:absolute;bottom:0;left:0;right:0;background:rgba(13,17,23,.97);border-top:1px solid #30363d;padding:7px 5px 12px;display:none;z-index:10}
+    #tower-panel.active{display:block}
+    .tower-list{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px}
+    .tower-btn{flex:0 0 auto;width:64px;background:#161b22;border:2px solid #30363d;border-radius:10px;padding:4px 2px;text-align:center;cursor:pointer;position:relative}
+    .tower-btn.selected{border-color:#3fb950;background:#132a1a;box-shadow:0 0 8px rgba(63,185,80,.4)}
+    .tower-btn img{width:40px;height:40px;object-fit:contain;display:block;margin:0 auto;border-radius:5px}
+    .tower-cost{font-size:10px;font-weight:700;color:#3fb950;margin-top:1px}
+    .tower-name{font-size:9px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sell-hint{text-align:center;font-size:10px;color:#8b949e;margin-top:5px}
+
+    /* ===== IN-GAME UPGRADE PANEL ===== */
+    #upgrade-panel{
+      position:absolute;
+      left:8px;right:8px;
+      bottom:72px;
+      background:rgba(16,20,28,.98);
+      border:2px solid #58a6ff;
+      border-radius:14px;
+      padding:10px 12px 12px;
+      display:none;z-index:25;
+      flex-direction:column;gap:8px;
+      pointer-events:auto;
+      box-shadow:0 8px 28px rgba(0,0,0,.55);
+    }
+    #upgrade-panel.active{display:flex}
+    .upg-header{display:flex;align-items:center;gap:10px;padding-right:34px}
+    .upg-header img{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#0d1117}
+    .upg-title{font-size:15px;font-weight:700}
+    .upg-lvl{font-size:12px;color:#8b949e}
+    .upg-stats{
+      display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;
+      background:#0d1117;border-radius:10px;padding:8px
+    }
+    .upg-stat{text-align:center;font-size:11px}
+    .upg-stat .label{opacity:.65;margin-bottom:2px}
+    .upg-stat .val{font-weight:700;font-size:14px}
+    .upg-stat .next{color:#3fb950;font-size:11px;margin-top:1px}
+    .upg-actions{display:flex;gap:8px}
+    .upg-actions .btn{
+      flex:1;padding:12px 8px;font-size:14px;font-weight:700;
+      min-height:46px;pointer-events:auto;touch-action:manipulation;
+      border-radius:11px;
+    }
+    .upg-close{
+      position:absolute;top:8px;right:8px;
+      background:#21262d;border:1px solid #30363d;color:#e6edf3;
+      width:32px;height:32px;border-radius:9px;font-size:16px;
+      cursor:pointer;pointer-events:auto;z-index:2;
+    }
+    #speed-bar{position:absolute;top:42px;right:8px;z-index:12;display:none;gap:4px;align-items:center}
+    #speed-bar.active{display:flex}
+    .spd-btn{background:rgba(22,27,34,.92);border:1px solid #30363d;color:#8b949e;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:700}
+    .spd-btn.on{background:#238636;border-color:#3fb950;color:#fff}
+    .auto-btn{background:rgba(22,27,34,.92);border:1px solid #30363d;color:#8b949e;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:700;margin-left:4px}
+    .auto-btn.on{background:#1f6feb;border-color:#58a6ff;color:#fff}
+
+    #result-screen{background:rgba(7,11,16,.95);justify-content:center;gap:12px;z-index:20}
+    .result-title{font-size:28px;font-weight:800}
+    .result-title.win{color:#3fb950}
+    .result-title.lose{color:#f85149}
+    .reward-text{font-size:15px;color:#3fb950;font-weight:600}
+    .back-btn{position:absolute;top:12px;left:12px;background:#21262d;border:1px solid #30363d;color:#e6edf3;padding:6px 11px;border-radius:8px;font-size:12px;z-index:6}
+    #wave-banner{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%) scale(.8);background:rgba(13,17,23,.9);border:2px solid #58a6ff;border-radius:14px;padding:12px 28px;font-size:18px;font-weight:700;color:#58a6ff;opacity:0;pointer-events:none;z-index:15;transition:opacity .3s,transform .3s}
+    #wave-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  </style>
+</head>
+<body>
+<div id="game-container">
+  <div id="main-menu" class="screen active">
+    <div class="logo">DOLLAR TD<span>Долларстан</span></div>
+    <div class="menu-money" id="menu-money">💵 0</div>
+    <button class="btn btn-primary" onclick="showScreen('diff-screen')">Играть</button>
+    <button class="btn btn-accent" onclick="showScreen('summon-screen')">Призыв</button>
+    <div class="menu-row">
+      <button class="btn btn-secondary" onclick="showScreen('inv-screen')">Инвентарь</button>
+      <button class="btn btn-secondary" onclick="showScreen('settings-screen')">Настройки</button>
+    </div>
+    <div style="margin-top:14px;font-size:11px;opacity:.4;text-align:center">v2.1 • HTML5</div>
+  </div>
+
+  <div id="summon-screen" class="screen">
+    <button class="back-btn" onclick="showScreen('main-menu')">← Назад</button>
+    <div class="screen-title">Призыв долларов</div>
+    <div class="summon-money" id="summon-money">💵 0</div>
+    <div class="chars-grid" id="chars-grid"></div>
+    <div class="summon-btns">
+      <button class="btn btn-primary" id="btn-summon1" onclick="doSummon(1)">1× 💵100</button>
+      <button class="btn btn-accent" id="btn-summon10" onclick="doSummon(10)">10× 💵900</button>
+    </div>
+    <div id="summon-result"></div>
+    <div class="rates-info">
+      Шансы: Обычный 50% · Необычный 25% · Редкий 15%<br>
+      Эпический 9% · <b style="color:#e3b341">Легендарный 1%</b>
+    </div>
+  </div>
+
+  <div id="inv-screen" class="screen">
+    <button class="back-btn" onclick="showScreen('main-menu')">← Назад</button>
+    <div class="screen-title">Инвентарь</div>
+    <div class="summon-money" id="inv-money">💵 0</div>
+    <div class="inv-list" id="inv-list"></div>
+  </div>
+
+  <div id="settings-screen" class="screen">
+    <button class="back-btn" onclick="showScreen('main-menu')">← Назад</button>
+    <div class="screen-title">Настройки</div>
+    <div class="setting-row"><span>Звук</span><div class="toggle on" id="toggle-sound" onclick="toggleSetting('sound')"></div></div>
+    <div class="setting-row"><span>Вибрация</span><div class="toggle on" id="toggle-vibrate" onclick="toggleSetting('vibrate')"></div></div>
+    <div class="setting-row"><span>Показывать радиус</span><div class="toggle on" id="toggle-range" onclick="toggleSetting('showRange')"></div></div>
+    <button class="btn btn-secondary" style="margin-top:20px;max-width:300px" onclick="resetProgress()">Сбросить прогресс</button>
+  </div>
+
+  <div id="diff-screen" class="screen">
+    <button class="back-btn" onclick="showScreen('main-menu')">← Назад</button>
+    <div class="screen-title">Сложность</div>
+    <button class="diff-btn diff-easy" onclick="startGame('easy')"><span>Обычный<br><small>Награда 100 · Лимит 10 башен</small></span><span style="opacity:.7;font-size:12px">x1.0</span></button>
+    <button class="diff-btn diff-normal" onclick="startGame('normal')"><span>Нормальный<br><small>Награда 250 · Лимит 9 башен</small></span><span style="opacity:.7;font-size:12px">x1.3</span></button>
+    <button class="diff-btn diff-hard" onclick="startGame('hard')"><span>Сложный<br><small>Награда 500 · Лимит 8 башен</small></span><span style="opacity:.7;font-size:12px">x1.7</span></button>
+    <button class="diff-btn diff-insane" onclick="startGame('insane')"><span>Безумный<br><small>Награда 800 · Лимит 7 башен</small></span><span style="opacity:.7;font-size:12px">x2.5</span></button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+  <div id="wave-banner">Волна 1</div>
+  <div id="hud">
+    <div class="hud-item hud-money">💵 <span id="money">100</span></div>
+    <div class="hud-item hud-wave">В <span id="wave">0</span>/<span id="maxwave">12</span></div>
+    <div class="hud-item hud-limit">🏰 <span id="towercount">0</span>/<span id="towerlimit">10</span></div>
+    <div class="hud-item hud-lives">❤️ <span id="lives">20</span></div>
+  </div>
+  <button id="pause-btn" onclick="confirmExit()">✕</button>
+  <div id="speed-bar">
+    <button class="spd-btn on" id="spd1" onclick="setSpeed(1)">1x</button>
+    <button class="spd-btn" id="spd15" onclick="setSpeed(1.5)">1.5x</button>
+    <button class="spd-btn" id="spd2" onclick="setSpeed(2)">2x</button>
+    <button class="auto-btn" id="auto-wave" onclick="toggleAutoWave()">Авто</button>
+  </div>
+
+  <div id="tower-panel">
+    <div class="tower-list" id="tower-list"></div>
+    <div class="sell-hint">Кликни на башню → панель улучшения / продажи</div>
+  </div>
+
+  <!-- IN-GAME UPGRADE PANEL -->
+  <div id="upgrade-panel">
+    <button class="upg-close" onclick="closeUpgradePanel()">✕</button>
+    <div class="upg-header">
+      <img id="upg-img" src="" alt="">
+      <div>
+        <div class="upg-title" id="upg-name">Доллар</div>
+        <div class="upg-lvl" id="upg-lvl">Уровень 1 / 4</div>
+      </div>
+    </div>
+    <div class="upg-stats">
+      <div class="upg-stat">
+        <div class="label">Урон</div>
+        <div class="val" id="upg-dmg">13</div>
+        <div class="next" id="upg-dmg-next"></div>
+      </div>
+      <div class="upg-stat">
+        <div class="label">Радиус</div>
+        <div class="val" id="upg-range">110</div>
+        <div class="next" id="upg-range-next"></div>
+      </div>
+      <div class="upg-stat">
+        <div class="label">Перезарядка</div>
+        <div class="val" id="upg-rate">0.90с</div>
+        <div class="next" id="upg-rate-next"></div>
+      </div>
+    </div>
+    <div class="upg-actions">
+      <button class="btn btn-primary" id="btn-upgrade-ingame" ontouchend="event.preventDefault();upgradeTower()" onclick="upgradeTower()">Прокачать 💵50</button>
+      <button class="btn btn-danger" id="btn-sell-ingame" ontouchend="event.preventDefault();sellTower()" onclick="sellTower()">Продать 💵25</button>
+    </div>
+  </div>
+
+  <div id="result-screen" class="screen">
+    <div class="result-title" id="result-title">Победа!</div>
+    <div id="result-desc" style="opacity:.8;text-align:center;font-size:13px"></div>
+    <div class="reward-text" id="reward-text"></div>
+    <button class="btn btn-primary" onclick="backToMenu()">В меню</button>
+    <button class="btn btn-secondary" onclick="restartGame()">Ещё раз</button>
+  </div>
+
+  <div id="detail-modal">
+    <div class="detail-box" id="detail-box">
+      <div class="detail-header">
+        <img id="detail-img" src="" alt="">
+        <div class="detail-info">
+          <h3 id="detail-name"></h3>
+          <div class="rarity" id="detail-rarity"></div>
+        </div>
+      </div>
+      <div class="detail-stats" id="detail-stats"></div>
+      <div class="detail-global" id="detail-global"></div>
+      <button class="btn btn-secondary" style="width:100%;padding:10px;font-size:13px" onclick="closeDetail()">Закрыть</button>
+    </div>
+  </div>
+</div>
+<script>
+// Base stats (level 1). Upgrades during battle increase these.
+const CHARACTERS = [
+  {id:'dollar', name:'Доллар', rarity:'Обычный', rarityKey:'common',
+   baseCost:50, baseDmg:14, baseRange:115, baseRate:850, color:'#3fb950', img:'dollar.png',
+   special:null, globalOwn:68,
+   // per level: dmg+, range+, rate- (ms), upgrade cost multiplier
+   upgDmg:5, upgRange:8, upgRate:-60, maxLevel:4},
+  {id:'purple', name:'Фиолетовый', rarity:'Необычный', rarityKey:'uncommon',
+   baseCost:80, baseDmg:20, baseRange:125, baseRate:780, color:'#a371f7', img:'purple_dollar.png',
+   special:null, globalOwn:31,
+   upgDmg:6, upgRange:9, upgRate:-55, maxLevel:4},
+  {id:'seller', name:'Продавец', rarity:'Редкий', rarityKey:'rare',
+   baseCost:120, baseDmg:28, baseRange:135, baseRate:700, color:'#58a6ff', img:'seller_dollar.png',
+   special:null, globalOwn:14,
+   upgDmg:8, upgRange:10, upgRate:-50, maxLevel:4},
+  {id:'bf', name:'БФ Доллар', rarity:'Эпический', rarityKey:'epic',
+   baseCost:180, baseDmg:40, baseRange:148, baseRate:600, color:'#f778ba', img:'bf_dollar.png',
+   special:null, globalOwn:6,
+   upgDmg:10, upgRange:11, upgRate:-45, maxLevel:4},
+  {id:'soul', name:'Соул Доллар', rarity:'Легендарный', rarityKey:'legendary',
+   baseCost:280, baseDmg:55, baseRange:165, baseRate:520, color:'#e3b341', img:'soul_dollar.png',
+   special:'Аура Правосудия: враги в радиусе +30% урона. Каждый 3-й выстрел — двойной.',
+   globalOwn:1.8,
+   upgDmg:13, upgRange:12, upgRate:-40, maxLevel:4}
+];
+
+const DIFFICULTY = {
+  easy:   {hpMult:1.0, speedMult:1.0, rewardMult:1.0, startMoney:150, lives:25, winReward:100, waves:10, limit:10},
+  normal: {hpMult:1.3, speedMult:1.15, rewardMult:1.15, startMoney:130, lives:20, winReward:250, waves:12, limit:9},
+  hard:   {hpMult:1.8, speedMult:1.35, rewardMult:1.3, startMoney:120, lives:15, winReward:500, waves:12, limit:8},
+  insane: {hpMult:2.7, speedMult:1.55, rewardMult:1.5, startMoney:110, lives:10, winReward:800, waves:14, limit:7}
+};
+
+const PATH = [{x:0.02,y:0.20},{x:0.30,y:0.20},{x:0.30,y:0.45},{x:0.65,y:0.45},{x:0.65,y:0.26},{x:0.98,y:0.26}];
+const RATES = [{idx:0,w:50},{idx:1,w:25},{idx:2,w:15},{idx:3,w:9},{idx:4,w:1}];
+
+let canvas, ctx, W, H;
+let gameRunning = false, currentDiff = 'normal';
+let money = 0, battleMoney = 100, lives = 20, wave = 0, maxWaves = 12, towerLimit = 10;
+let selectedTowerId = null, selectedPlaced = null;
+let towers = [], enemies = [], projectiles = [], particles = [];
+let lastTime = 0, waveTimer = 0, spawning = false, enemiesToSpawn = 0, spawnCooldown = 0;
+let ownedCounts = {dollar:1}, images = {}, settings = {sound:true, vibrate:true, showRange:true};
+let gameSpeed = 1, autoWave = false;
+
+function save(){ localStorage.setItem('dollartd_v21', JSON.stringify({money, ownedCounts, settings})); }
+function load(){
+  try{
+    const r = localStorage.getItem('dollartd_v21') || localStorage.getItem('dollartd_v2');
+    if(r){ const d = JSON.parse(r); money = d.money||0; ownedCounts = d.ownedCounts||{dollar:1}; settings = Object.assign({sound:true,vibrate:true,showRange:true}, d.settings||{}); }
+  }catch(e){}
+  if(!ownedCounts.dollar) ownedCounts.dollar = 1;
+}
+
+function getChar(id){ return CHARACTERS.find(c => c.id === id); }
+function hasUnit(id){ return (ownedCounts[id]||0) > 0; }
+
+// Stats for a tower instance at a given level
+function calcStats(char, level){
+  return {
+    dmg: char.baseDmg + char.upgDmg * (level - 1),
+    range: char.baseRange + char.upgRange * (level - 1),
+    rate: Math.max(280, char.baseRate + char.upgRate * (level - 1)),
+    cost: char.baseCost // placement cost always base
+  };
+}
+
+// Upgrade cost for going from currentLevel to currentLevel+1
+function getUpgradeCost(char, currentLevel){
+  if(currentLevel >= char.maxLevel) return null;
+  // Level 1→2: ~70% of base, then grows
+  return Math.floor(char.baseCost * (0.65 + 0.35 * currentLevel));
+}
+
+// Total money invested in this tower (placement + all upgrades)
+function getInvested(tower){
+  let total = tower.char.baseCost;
+  for(let lvl = 1; lvl < tower.level; lvl++){
+    total += getUpgradeCost(tower.char, lvl);
+  }
+  return total;
+}
+
+// Sell value: 60% of invested (never more than invested)
+function getSellValue(tower){
+  return Math.floor(getInvested(tower) * 0.55);
+}
+
+function init(){
+  load();
+  canvas = document.getElementById('gameCanvas');
+  ctx = canvas.getContext('2d');
+  resize();
+  window.addEventListener('resize', resize);
+  canvas.addEventListener('click', onCanvasClick);
+  canvas.addEventListener('touchend', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    onCanvasClick({clientX: t.clientX, clientY: t.clientY});
+  }, {passive:false});
+  CHARACTERS.forEach(c => { const img = new Image(); img.src = c.img; images[c.id] = img; });
+  applySettingsUI();
+  updateMenuMoney();
+  renderCollection();
+  renderTowerPanel();
+}
+
+function resize(){
+  const cont = document.getElementById('game-container');
+  const rect = cont.getBoundingClientRect();
+  W = canvas.width = Math.floor(rect.width * devicePixelRatio);
+  H = canvas.height = Math.floor(rect.height * devicePixelRatio);
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+
+function updateMenuMoney(){
+  document.getElementById('menu-money').textContent = '💵 ' + money;
+  document.getElementById('summon-money').textContent = '💵 ' + money;
+  document.getElementById('inv-money').textContent = '💵 ' + money;
+  const b1 = document.getElementById('btn-summon1');
+  const b10 = document.getElementById('btn-summon10');
+  if(b1) b1.disabled = money < 100;
+  if(b10) b10.disabled = money < 900;
+}
+
+function applySettingsUI(){
+  document.getElementById('toggle-sound').classList.toggle('on', settings.sound);
+  document.getElementById('toggle-vibrate').classList.toggle('on', settings.vibrate);
+  document.getElementById('toggle-range').classList.toggle('on', settings.showRange);
+}
+function toggleSetting(key){ settings[key] = !settings[key]; applySettingsUI(); save(); }
+function resetProgress(){
+  if(!confirm('Сбросить все монеты и юнитов?')) return;
+  money = 0; ownedCounts = {dollar:1}; save();
+  updateMenuMoney(); renderCollection(); renderInventory();
+  alert('Прогресс сброшен');
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  if(id !== 'none'){ const el = document.getElementById(id); if(el) el.classList.add('active'); }
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('tower-panel').classList.remove('active');
+  document.getElementById('pause-btn').classList.remove('active');
+  closeUpgradePanel();
+  closeDetail();
+  if(id === 'summon-screen' || id === 'main-menu' || id === 'inv-screen'){
+    updateMenuMoney();
+    if(id === 'summon-screen') renderCollection();
+    if(id === 'inv-screen') renderInventory();
+  }
+}
+
+function renderCollection(){
+  const grid = document.getElementById('chars-grid');
+  grid.innerHTML = '';
+  CHARACTERS.forEach(c => {
+    const cnt = ownedCounts[c.id] || 0;
+    const unlocked = cnt > 0;
+    const st = calcStats(c, 1);
+    const card = document.createElement('div');
+    card.className = `char-card ${c.rarityKey}`;
+    card.onclick = () => openDetail(c.id);
+    card.innerHTML = `
+      <img src="${c.img}" style="opacity:${unlocked?1:0.22};filter:${unlocked?'none':'grayscale(1) brightness(.55)'}">
+      <div class="char-name">${c.name}</div>
+      <div class="char-rarity">${c.rarity}</div>
+      <div class="char-stats">${unlocked?`⚔️${st.dmg} · 📏${st.range}`:'🔒'}</div>
+      <div class="char-count">${unlocked?`×${cnt}`:''}</div>`;
+    grid.appendChild(card);
+  });
+}
+
+function renderInventory(){
+  const list = document.getElementById('inv-list');
+  list.innerHTML = '';
+  let any = false;
+  CHARACTERS.forEach(c => {
+    const cnt = ownedCounts[c.id] || 0;
+    if(cnt <= 0) return;
+    any = true;
+    const sellPrice = Math.floor(c.baseCost * 0.35);
+    const canSell = !(c.id === 'dollar' && cnt <= 1);
+    const item = document.createElement('div');
+    item.className = 'inv-item';
+    item.innerHTML = `
+      <img src="${c.img}">
+      <div class="info"><div class="name">${c.name}</div><div class="meta">${c.rarity} · ×${cnt}</div></div>
+      <button class="sell-btn" ${canSell?'':'disabled'} onclick="sellDuplicate('${c.id}')">Продать<br>💵${sellPrice}</button>`;
+    list.appendChild(item);
+  });
+  if(!any) list.innerHTML = '<div style="text-align:center;opacity:.5;padding:20px">Пусто</div>';
+}
+
+function sellDuplicate(id){
+  const cnt = ownedCounts[id] || 0;
+  if(cnt <= 0) return;
+  if(id === 'dollar' && cnt <= 1){ alert('Нельзя продать последнего обычного Доллара'); return; }
+  const c = getChar(id);
+  money += Math.floor(c.baseCost * 0.35);
+  ownedCounts[id]--;
+  if(ownedCounts[id] <= 0) delete ownedCounts[id];
+  save(); updateMenuMoney(); renderInventory(); renderCollection(); renderTowerPanel();
+}
+
+function openDetail(id){
+  if(!hasUnit(id)) return;
+  const c = getChar(id);
+  const st = calcStats(c, 1);
+  const box = document.getElementById('detail-box');
+  box.className = 'detail-box' + (c.rarityKey === 'legendary' ? ' legendary' : '');
+  document.getElementById('detail-img').src = c.img;
+  document.getElementById('detail-name').textContent = c.name;
+  document.getElementById('detail-rarity').textContent = c.rarity;
+  let html = `<div>💸 Стоимость: <b>${c.baseCost}</b></div>
+    <div>⚔️ Урон (ур.1): <b>${st.dmg}</b></div>
+    <div>📏 Радиус: <b>${st.range}</b></div>
+    <div>⚡ Перезарядка: <b>${(st.rate/1000).toFixed(2)}с</b></div>
+    <div>Макс. уровень в бою: <b>${c.maxLevel}</b></div>`;
+  if(c.special) html += `<div style="margin-top:8px;color:#e3b341">⭐ ${c.special}</div>`;
+  document.getElementById('detail-stats').innerHTML = html;
+  document.getElementById('detail-global').textContent = `🌍 Примерно ${c.globalOwn}% игроков имеют этого юнита`;
+  document.getElementById('detail-modal').classList.add('active');
+}
+function closeDetail(){ document.getElementById('detail-modal').classList.remove('active'); }
+
+function doSummon(count){
+  const cost = count === 10 ? 900 : 100;
+  if(money < cost){ document.getElementById('summon-result').textContent = 'Недостаточно монет!'; return; }
+  money -= cost; save(); updateMenuMoney();
+  const got = [];
+  for(let i=0;i<count;i++) got.push(rollCharacter());
+  const resEl = document.getElementById('summon-result');
+  resEl.className = 'summon-anim';
+  if(count === 1){
+    const c = got[0];
+    const wasNew = !hasUnit(c.id);
+    ownedCounts[c.id] = (ownedCounts[c.id]||0) + 1;
+    resEl.innerHTML = `${wasNew?'🎉 Новый! ':''}<b style="color:${c.color}">${c.name}</b><br><small>${c.rarity}</small>`;
+  } else {
+    const counts = {};
+    got.forEach(c => {
+      ownedCounts[c.id] = (ownedCounts[c.id]||0)+1;
+      counts[c.rarity] = (counts[c.rarity]||0)+1;
+    });
+    resEl.innerHTML = Object.entries(counts).map(([r,n])=>`${n}× ${r}`).join(' · ');
+  }
+  save(); renderCollection(); renderTowerPanel();
+  setTimeout(() => resEl.classList.remove('summon-anim'), 450);
+  if(settings.vibrate && navigator.vibrate) navigator.vibrate(count===10 ? [20,40,20] : [25]);
+}
+function rollCharacter(){
+  let total = RATES.reduce((s,x)=>s+x.w,0), r = Math.random()*total;
+  for(const item of RATES){ r -= item.w; if(r <= 0) return CHARACTERS[item.idx]; }
+  return CHARACTERS[0];
+}
+
+function renderTowerPanel(){
+  const list = document.getElementById('tower-list');
+  list.innerHTML = '';
+  CHARACTERS.filter(c => hasUnit(c.id)).forEach(c => {
+    const btn = document.createElement('div');
+    btn.className = 'tower-btn' + (selectedTowerId === c.id ? ' selected' : '');
+    btn.dataset.id = c.id;
+    btn.innerHTML = `<img src="${c.img}"><div class="tower-cost">$${c.baseCost}</div><div class="tower-name">${c.name.split(' ')[0]}</div>`;
+    btn.onclick = () => selectTower(c.id);
+    list.appendChild(btn);
+  });
+}
+function selectTower(id){
+  selectedTowerId = selectedTowerId === id ? null : id;
+  selectedPlaced = null;
+  closeUpgradePanel();
+  renderTowerPanel();
+}
+
+// ========== GAME ==========
+function startGame(diff){
+  currentDiff = diff;
+  const d = DIFFICULTY[diff];
+  battleMoney = d.startMoney; lives = d.lives; maxWaves = d.waves; towerLimit = d.limit; wave = 0;
+  towers = []; enemies = []; projectiles = []; particles = [];
+  selectedTowerId = null; selectedPlaced = null;
+  spawning = false; enemiesToSpawn = 0; waveTimer = 0;
+  gameSpeed = 1; autoWave = false;
+  showScreen('none');
+  document.getElementById('hud').classList.add('active');
+  document.getElementById('tower-panel').classList.add('active');
+  document.getElementById('pause-btn').classList.add('active');
+  document.getElementById('speed-bar').classList.add('active');
+  document.getElementById('maxwave').textContent = maxWaves;
+  document.getElementById('towerlimit').textContent = towerLimit;
+  setSpeed(1);
+  updateAutoBtn();
+  updateHUD(); renderTowerPanel();
+  gameRunning = true; lastTime = performance.now();
+  requestAnimationFrame(loop);
+  setTimeout(() => startWave(), 1100);
+}
+function setSpeed(s){
+  gameSpeed = s;
+  document.getElementById('spd1').classList.toggle('on', s===1);
+  document.getElementById('spd15').classList.toggle('on', s===1.5);
+  document.getElementById('spd2').classList.toggle('on', s===2);
+}
+function toggleAutoWave(){
+  autoWave = !autoWave;
+  updateAutoBtn();
+}
+function updateAutoBtn(){
+  document.getElementById('auto-wave').classList.toggle('on', autoWave);
+}
+function confirmExit(){ if(confirm('Выйти? Прогресс волны потеряется.')){ gameRunning=false; showScreen('main-menu'); document.getElementById('speed-bar').classList.remove('active'); } }
+function backToMenu(){ gameRunning=false; showScreen('main-menu'); document.getElementById('speed-bar').classList.remove('active'); }
+function restartGame(){ startGame(currentDiff); }
+function updateHUD(){
+  document.getElementById('money').textContent = battleMoney;
+  document.getElementById('lives').textContent = lives;
+  document.getElementById('wave').textContent = wave;
+  document.getElementById('towercount').textContent = towers.length;
+}
+function showWaveBanner(n){
+  const el = document.getElementById('wave-banner');
+  el.textContent = 'Волна ' + n;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1400);
+}
+function startWave(){
+  if(wave >= maxWaves) return;
+  wave++; updateHUD(); showWaveBanner(wave);
+  const base = 5 + wave * 2;
+  enemiesToSpawn = Math.floor(base * (currentDiff === 'insane' ? 1.4 : 1));
+  spawning = true; spawnCooldown = 0;
+}
+function spawnEnemy(){
+  const d = DIFFICULTY[currentDiff];
+  let type = 'normal';
+  if(wave >= 3 && enemiesToSpawn % 5 === 0) type = 'tank';
+  else if(wave >= 2 && enemiesToSpawn % 4 === 0) type = 'fast';
+  let hp = Math.floor((26 + wave * 13) * d.hpMult);
+  let speed = (0.30 + wave * 0.017) * d.speedMult;
+  let radius = 13, color = '#e87a2e';
+  if(type === 'tank'){ hp = Math.floor(hp * 2.2); speed *= 0.65; radius = 17; color = '#c45d15'; }
+  else if(type === 'fast'){ hp = Math.floor(hp * 0.7); speed *= 1.55; radius = 10; color = '#f0a060'; }
+  enemies.push({
+    x: PATH[0].x * (W/devicePixelRatio), y: PATH[0].y * (H/devicePixelRatio),
+    pathIndex: 0, hp, maxHp: hp, speed, reward: Math.floor((7 + wave * 2.1) * d.rewardMult),
+    radius, color, type, inSoulAura: false
+  });
+}
+
+// ===== UPGRADE PANEL =====
+function openUpgradePanel(tower){
+  selectedPlaced = tower;
+  selectedTowerId = null;
+  renderTowerPanel();
+  document.getElementById('tower-panel').classList.remove('active');
+  const panel = document.getElementById('upgrade-panel');
+  panel.classList.add('active');
+
+  const c = tower.char;
+  const st = calcStats(c, tower.level);
+  document.getElementById('upg-img').src = c.img;
+  document.getElementById('upg-name').textContent = c.name;
+  document.getElementById('upg-lvl').textContent = `Уровень ${tower.level} / ${c.maxLevel}`;
+  document.getElementById('upg-dmg').textContent = st.dmg;
+  document.getElementById('upg-range').textContent = Math.round(st.range);
+  document.getElementById('upg-rate').textContent = (st.rate/1000).toFixed(2) + 'с';
+
+  const nextCost = getUpgradeCost(c, tower.level);
+  const dmgNext = document.getElementById('upg-dmg-next');
+  const rangeNext = document.getElementById('upg-range-next');
+  const rateNext = document.getElementById('upg-rate-next');
+  const btnUp = document.getElementById('btn-upgrade-ingame');
+
+  if(nextCost === null){
+    dmgNext.textContent = 'макс';
+    rangeNext.textContent = 'макс';
+    rateNext.textContent = 'макс';
+    btnUp.textContent = 'Макс. уровень';
+    btnUp.disabled = true;
+  } else {
+    const next = calcStats(c, tower.level + 1);
+    dmgNext.textContent = `→ ${next.dmg}`;
+    rangeNext.textContent = `→ ${Math.round(next.range)}`;
+    rateNext.textContent = `→ ${(next.rate/1000).toFixed(2)}с`;
+    btnUp.textContent = `Прокачать 💵${nextCost}`;
+    btnUp.disabled = battleMoney < nextCost;
+  }
+
+  const sellVal = getSellValue(tower);
+  document.getElementById('btn-sell-ingame').textContent = `Продать 💵${sellVal}`;
+}
+
+function closeUpgradePanel(){
+  selectedPlaced = null;
+  document.getElementById('upgrade-panel').classList.remove('active');
+  if(gameRunning) document.getElementById('tower-panel').classList.add('active');
+}
+
+function upgradeTower(){
+  if(!selectedPlaced) return;
+  const t = selectedPlaced;
+  const cost = getUpgradeCost(t.char, t.level);
+  if(cost === null || battleMoney < cost) return;
+  battleMoney -= cost;
+  t.level++;
+  t.stats = calcStats(t.char, t.level);
+  updateHUD();
+  openUpgradePanel(t); // refresh panel
+  if(settings.vibrate && navigator.vibrate) navigator.vibrate(25);
+}
+
+function sellTower(){
+  if(!selectedPlaced) return;
+  const t = selectedPlaced;
+  const val = getSellValue(t);
+  battleMoney += val;
+  const idx = towers.indexOf(t);
+  if(idx !== -1) towers.splice(idx, 1);
+  closeUpgradePanel();
+  updateHUD();
+}
+
+function onCanvasClick(e){
+  if(!gameRunning) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  // if upgrade panel open, clicks on canvas close it (unless on tower)
+  const panelOpen = document.getElementById('upgrade-panel').classList.contains('active');
+  const panelH = panelOpen ? 180 : 105;
+  if(y > rect.height - panelH && !panelOpen) return;
+
+  // click existing tower
+  for(let i = towers.length - 1; i >= 0; i--){
+    const t = towers[i];
+    const dx = t.x - x, dy = t.y - y;
+    if(dx*dx + dy*dy < 42*42){
+      openUpgradePanel(t);
+      return;
+    }
+  }
+
+  // if panel was open and clicked empty space → close
+  if(panelOpen){ closeUpgradePanel(); return; }
+
+  // place new tower
+  if(selectedTowerId){
+    if(towers.length >= towerLimit){ flashLimit(); return; }
+    const char = getChar(selectedTowerId);
+    if(battleMoney < char.baseCost) return;
+    if(isNearPath(x, y, 32)) return;
+    for(const t of towers){
+      const dx = t.x - x, dy = t.y - y;
+      if(dx*dx + dy*dy < 50*50) return;
+    }
+    battleMoney -= char.baseCost;
+    const level = 1;
+    towers.push({
+      x, y, char,
+      level,
+      stats: calcStats(char, level),
+      lastShot: 0,
+      shotCount: 0
+    });
+    updateHUD();
+  }
+}
+
+function flashLimit(){
+  const el = document.getElementById('towercount');
+  el.style.color = '#f85149';
+  setTimeout(() => el.style.color = '', 400);
+}
+function isNearPath(x, y, dist){
+  const w = W/devicePixelRatio, h = H/devicePixelRatio;
+  const pts = PATH.map(p => ({x:p.x*w, y:p.y*h}));
+  for(let i=0; i<pts.length-1; i++){
+    if(distToSegment(x,y,pts[i].x,pts[i].y,pts[i+1].x,pts[i+1].y) < dist) return true;
+  }
+  return false;
+}
+function distToSegment(px,py,x1,y1,x2,y2){
+  const A=px-x1,B=py-y1,C=x2-x1,D=y2-y1,dot=A*C+B*D,lenSq=C*C+D*D;
+  let param = lenSq !== 0 ? dot/lenSq : -1, xx, yy;
+  if(param<0){xx=x1;yy=y1;} else if(param>1){xx=x2;yy=y2;} else {xx=x1+param*C;yy=y1+param*D;}
+  const dx=px-xx, dy=py-yy;
+  return Math.sqrt(dx*dx+dy*dy);
+}
+
+function loop(time){
+  if(!gameRunning) return;
+  const raw = Math.min(40, time - lastTime);
+  lastTime = time;
+  const dt = raw * gameSpeed;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt){
+  if(spawning){
+    spawnCooldown -= dt;
+    if(spawnCooldown <= 0 && enemiesToSpawn > 0){
+      spawnEnemy(); enemiesToSpawn--;
+      spawnCooldown = Math.max(350, 700 - wave * 20);
+    }
+    if(enemiesToSpawn <= 0) spawning = false;
+  } else if(enemies.length === 0 && wave > 0 && wave < maxWaves){
+    waveTimer += dt;
+    if(waveTimer > (autoWave ? 400 : 2000)){ waveTimer = 0; startWave(); }
+  }
+
+  const w = W/devicePixelRatio, h = H/devicePixelRatio;
+  const pts = PATH.map(p => ({x:p.x*w, y:p.y*h}));
+
+  for(let i = enemies.length-1; i >= 0; i--){
+    const e = enemies[i];
+    if(e.pathIndex >= pts.length-1){
+      lives--; enemies.splice(i,1); updateHUD();
+      if(lives <= 0){ endGame(false); return; }
+      continue;
+    }
+    const target = pts[e.pathIndex+1];
+    const dx = target.x - e.x, dy = target.y - e.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    e._segDist = 1000 - dist; // higher = closer to next waypoint
+    if(dist < 4) e.pathIndex++;
+    else { e.x += (dx/dist)*e.speed*(dt/16); e.y += (dy/dist)*e.speed*(dt/16); }
+  }
+
+  // Soul aura
+  for(const e of enemies) e.inSoulAura = false;
+  for(const t of towers){
+    if(t.char.id !== 'soul') continue;
+    for(const e of enemies){
+      const dx = e.x-t.x, dy = e.y-t.y;
+      if(dx*dx+dy*dy < t.stats.range*t.stats.range) e.inSoulAura = true;
+    }
+  }
+
+  const now = performance.now();
+  for(const t of towers){
+    // farthest in range = furthest along the path (closest to exit)
+    let best = null, bestProg = -1;
+    for(const e of enemies){
+      const dx = e.x-t.x, dy = e.y-t.y;
+      const d = Math.sqrt(dx*dx+dy*dy);
+      if(d <= t.stats.range){
+        // path progress: pathIndex is main, then distance into current segment
+        const prog = e.pathIndex * 1000 + (e._segDist || 0);
+        if(prog > bestProg){ best = e; bestProg = prog; }
+      }
+    }
+    if(best && now - t.lastShot > t.stats.rate / gameSpeed){
+      t.lastShot = now;
+      t.shotCount = (t.shotCount||0) + 1;
+      let dmg = t.stats.dmg;
+      if(t.char.id === 'soul' && t.shotCount % 3 === 0) dmg *= 2;
+      projectiles.push({x:t.x, y:t.y, target:best, damage:dmg, speed:9.5 * gameSpeed, color:t.char.color});
+    }
+  }
+
+  for(let i = projectiles.length-1; i >= 0; i--){
+    const p = projectiles[i];
+    if(!p.target || p.target.hp <= 0){ projectiles.splice(i,1); continue; }
+    const dx = p.target.x-p.x, dy = p.target.y-p.y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    if(dist < 11){
+      let finalDmg = p.damage;
+      if(p.target.inSoulAura) finalDmg = Math.floor(finalDmg * 1.3);
+      p.target.hp -= finalDmg;
+      for(let k=0;k<6;k++) particles.push({x:p.target.x,y:p.target.y,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:260+Math.random()*160,color:p.color});
+      if(p.target.hp <= 0){
+        battleMoney += p.target.reward; updateHUD();
+        const idx = enemies.indexOf(p.target);
+        if(idx !== -1) enemies.splice(idx,1);
+      }
+      projectiles.splice(i,1);
+    } else {
+      p.x += (dx/dist)*p.speed; p.y += (dy/dist)*p.speed;
+    }
+  }
+
+  for(let i = particles.length-1; i >= 0; i--){
+    const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.life -= dt;
+    if(pt.life <= 0) particles.splice(i,1);
+  }
+
+  if(wave >= maxWaves && enemies.length === 0 && !spawning) endGame(true);
+}
+
+function endGame(win){
+  gameRunning = false;
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('tower-panel').classList.remove('active');
+  document.getElementById('pause-btn').classList.remove('active');
+  document.getElementById('speed-bar').classList.remove('active');
+  closeUpgradePanel();
+  const screen = document.getElementById('result-screen');
+  screen.classList.add('active');
+  const title = document.getElementById('result-title');
+  const desc = document.getElementById('result-desc');
+  const rewardEl = document.getElementById('reward-text');
+  if(win){
+    const reward = DIFFICULTY[currentDiff].winReward;
+    money += reward; save();
+    title.textContent = 'Победа!'; title.className = 'result-title win';
+    desc.textContent = `Долларстан защищён (${diffName(currentDiff)})`;
+    rewardEl.textContent = `+${reward} монет`;
+  } else {
+    title.textContent = 'Поражение'; title.className = 'result-title lose';
+    desc.textContent = 'Враги прорвались...'; rewardEl.textContent = '';
+  }
+  updateMenuMoney();
+}
+function diffName(d){ return {easy:'Обычный',normal:'Нормальный',hard:'Сложный',insane:'Безумный'}[d]; }
+
+function draw(){
+  const w = W/devicePixelRatio, h = H/devicePixelRatio;
+  ctx.fillStyle = '#0a0e14'; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle = 'rgba(35,42,55,.3)'; ctx.lineWidth = 1;
+  for(let x=0;x<w;x+=34){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<h;y+=34){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+
+  const pts = PATH.map(p => ({x:p.x*w, y:p.y*h}));
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#161c27'; ctx.lineWidth = 44;
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y); ctx.stroke();
+  ctx.strokeStyle = '#1e2636'; ctx.lineWidth = 34;
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y); ctx.stroke();
+  ctx.fillStyle = '#238636'; ctx.beginPath(); ctx.arc(pts[0].x,pts[0].y,8,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#da3633'; ctx.beginPath(); ctx.arc(pts[pts.length-1].x,pts[pts.length-1].y,8,0,Math.PI*2); ctx.fill();
+
+  for(const t of towers){
+    const img = images[t.char.id], size = 50;
+    if(settings.showRange && selectedPlaced === t){
+      ctx.beginPath(); ctx.arc(t.x,t.y,t.stats.range,0,Math.PI*2);
+      ctx.strokeStyle = t.char.id==='soul' ? 'rgba(227,179,65,.25)' : 'rgba(63,185,80,.2)';
+      ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if(t.char.id === 'soul'){
+      ctx.beginPath(); ctx.arc(t.x,t.y,t.stats.range,0,Math.PI*2);
+      ctx.fillStyle = 'rgba(227,179,65,.04)'; ctx.fill();
+    }
+    if(img && img.complete) ctx.drawImage(img, t.x-size/2, t.y-size/2, size, size);
+    else { ctx.beginPath(); ctx.arc(t.x,t.y,20,0,Math.PI*2); ctx.fillStyle = t.char.color; ctx.fill(); }
+    // level badge
+    ctx.fillStyle = '#238636';
+    ctx.fillRect(t.x+10, t.y-22, 18, 13);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(t.level, t.x+19, t.y-15);
+    if(selectedPlaced === t){
+      ctx.beginPath(); ctx.arc(t.x,t.y,30,0,Math.PI*2);
+      ctx.strokeStyle = '#58a6ff'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+  }
+
+  for(const e of enemies){
+    ctx.beginPath(); ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);
+    ctx.fillStyle = e.color || '#e87a2e'; ctx.fill();
+    if(e.inSoulAura){ ctx.strokeStyle = 'rgba(227,179,65,.7)'; ctx.lineWidth = 2; ctx.stroke(); }
+    else { ctx.strokeStyle = '#a35a12'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    const barW = 24;
+    ctx.fillStyle = '#1a1f27'; ctx.fillRect(e.x-barW/2, e.y-e.radius-8, barW, 3.5);
+    ctx.fillStyle = e.hp/e.maxHp > 0.35 ? '#3fb950' : '#f85149';
+    ctx.fillRect(e.x-barW/2, e.y-e.radius-8, barW*(e.hp/e.maxHp), 3.5);
+  }
+
+  for(const p of projectiles){
+    ctx.beginPath(); ctx.arc(p.x,p.y,4.2,0,Math.PI*2);
+    ctx.fillStyle = p.color; ctx.fill();
+    ctx.shadowColor = p.color; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0;
+  }
+  for(const pt of particles){
+    ctx.globalAlpha = Math.max(0, pt.life/320);
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,2.6,0,Math.PI*2);
+    ctx.fillStyle = pt.color; ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
