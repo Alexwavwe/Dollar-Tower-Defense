@@ -936,7 +936,7 @@ function draw(){
       ctx.beginPath(); ctx.arc(t.x,t.y,t.stats.range,0,Math.PI*2);
       ctx.fillStyle = 'rgba(227,179,65,.04)'; ctx.fill();
     }
-    if(img && img.complete) ctx.drawImage(img, t.x-size/2, t.y-size/2, size, size);
+if(img && img.complete) ctx.drawImage(img, t.x-size/2, t.y-size/2, size, size);
     else { ctx.beginPath(); ctx.arc(t.x,t.y,20,0,Math.PI*2); ctx.fillStyle = t.char.color; ctx.fill(); }
     // level badge
     ctx.fillStyle = '#238636';
